@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS & Order Print Management - Brothers Fashion City</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Hind Siliguri"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <style>
+        /* =========================================
+           CMYK Printing Color Gradient Background
+           ========================================= */
+        body {
+            background: linear-gradient(-45deg, #00c6ff, #ff007f, #ffae00, #0072ff, #8a2be2);
+            background-size: 400% 400%;
+            animation: printingGradient 14s ease infinite;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        @keyframes printingGradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* =========================================
+           T-Shirt Printing Machine Background Animation
+           ========================================= */
+        .bg-printer-wrapper {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 190px;
+            height: 220px;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.28;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .printer-machine {
+            width: 170px;
+            height: 75px;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border-radius: 12px 12px 6px 6px;
+            position: relative;
+            z-index: 3;
+            box-shadow: 0 12px 25px rgba(0,0,0,0.4);
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .printer-leds {
+            display: flex;
+            gap: 8px;
+            padding: 12px 16px;
+        }
+
+        .led {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            animation: blink 1.2s infinite alternate;
+        }
+        .led-c { background: #00ffff; box-shadow: 0 0 8px #00ffff; }
+        .led-m { background: #ff00ff; box-shadow: 0 0 8px #ff00ff; animation-delay: 0.3s; }
+        .led-y { background: #ffff00; box-shadow: 0 0 8px #ffff00; animation-delay: 0.6s; }
+        .led-k { background: #ffffff; box-shadow: 0 0 8px #ffffff; animation-delay: 0.9s; }
+
+        @keyframes blink {
+            from { opacity: 0.4; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1.2); }
+        }
+
+        .printer-slot {
+            width: 136px;
+            height: 12px;
+            background: #020617;
+            margin: 10px auto 0;
+            border-radius: 6px;
+            border: 1px solid #334155;
+        }
+
+        .print-head-beam {
+            position: absolute;
+            bottom: 18px;
+            left: 20px;
+            width: 18px;
+            height: 6px;
+            background: #00f2fe;
+            border-radius: 3px;
+            box-shadow: 0 0 12px #00f2fe;
+            animation: headMove 1.4s ease-in-out infinite alternate;
+        }
+
+        @keyframes headMove {
+            0% { left: 20px; background: #00f2fe; box-shadow: 0 0 12px #00f2fe; }
+            50% { background: #ff007f; box-shadow: 0 0 12px #ff007f; }
+            100% { left: 130px; background: #ffae00; box-shadow: 0 0 12px #ffae00; }
+        }
+
+        .tshirt-output-area {
+            width: 130px;
+            height: 140px;
+            overflow: hidden;
+            position: relative;
+            z-index: 2;
+            margin-top: -12px;
+        }
+
+        .printed-tshirt {
+            width: 110px;
+            margin: 0 auto;
+            position: relative;
+            animation: ejectTshirt 4s ease-in-out infinite;
+        }
+
+        @keyframes ejectTshirt {
+            0% { transform: translateY(-100px); opacity: 0; }
+            15% { opacity: 1; }
+            55% { transform: translateY(15px); opacity: 1; }
+            85% { transform: translateY(15px); opacity: 1; }
+            100% { transform: translateY(130px); opacity: 0; }
+        }
+
+        .tshirt-svg path {
+            animation: tshirtColorChange 6s linear infinite;
+        }
+
+        @keyframes tshirtColorChange {
+            0% { fill: #ffffff; }
+            25% { fill: #ffccd5; }
+            50% { fill: #caffbf; }
+            75% { fill: #9bf6ff; }
+            100% { fill: #ffffff; }
+        }
+
+        header, main {
+            position: relative;
+            z-index: 10;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.93);
+            backdrop-filter: blur(8px);
+        }
+
+        #print-container {
+            display: none;
+        }
+
+        /* Thermal Print Rules (80mm Thermal Receipt - Separate Print Steps) */
+        @media print {
+            body {
+                background: #fff !important;
+                animation: none !important;
+            }
+            .bg-printer-wrapper, header, main, #settings-modal, #order-modal, .swal2-container {
+                display: none !important;
+                visibility: hidden !important;
+            }
+            #print-container {
+                display: block !important;
+                visibility: visible !important;
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 76mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #fff !important;
+                color: #000 !important;
+            }
+            #print-container * {
+                visibility: visible !important;
+            }
+            .receipt-copy {
+                width: 72mm !important;
+                padding: 4px !important;
+                background: #fff !important;
+                color: #000 !important;
+                font-family: 'Hind Siliguri', sans-serif !important;
+                font-size: 12px !important;
+            }
+            body.print-mode-customer #printable-shop-copy {
+                display: none !important;
+            }
+            body.print-mode-shop #printable-customer-copy {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="font-sans min-h-screen text-gray-800">
+
+    <!-- Animated Printing Machine Background (T-Shirt Coming Out) -->
+    <div class="bg-printer-wrapper">
+        <div class="printer-machine">
+            <div class="printer-leds">
+                <span class="led led-c"></span>
+                <span class="led led-m"></span>
+                <span class="led led-y"></span>
+                <span class="led led-k"></span>
+            </div>
+            <div class="print-head-beam"></div>
+            <div class="printer-slot"></div>
+        </div>
+        <div class="tshirt-output-area">
+            <div class="printed-tshirt">
+                <svg class="tshirt-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M35 15 L10 30 L22 50 L32 43 L32 108 L88 108 L88 43 L98 50 L110 30 L85 15 Q60 30 35 15 Z" stroke="#0f172a" stroke-width="3" fill="#ffffff"/>
+                    <rect x="44" y="42" width="32" height="28" rx="4" fill="#ff007f" opacity="0.85"/>
+                    <text x="60" y="61" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="bold" font-family="sans-serif">BFC</text>
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-indigo-900/90 backdrop-blur text-white shadow-lg border-b border-indigo-400/30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center">
+            <div class="flex items-center gap-3">
+                <img id="header-logo" src="https://via.placeholder.com/40?text=BFC" class="h-10 w-10 object-cover rounded-full bg-white p-0.5 border" alt="Logo">
+                <div>
+                    <h1 id="header-store-name" class="text-xl font-bold">ব্রাদার্স ফ্যাশন সিটি</h1>
+                    <p id="header-store-sub" class="text-xs text-indigo-200">POS & Print Order Management System</p>
+                </div>
+            </div>
+            <div class="flex gap-2 mt-2 sm:mt-0">
+                <button onclick="openSettingsModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded text-sm font-medium transition flex items-center gap-1.5 shadow">
+                    <i class="fa-solid fa-gear"></i> সেটিংস ও SMS API
+                </button>
+                <button onclick="openOrderModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 rounded text-sm font-medium transition flex items-center gap-1.5 shadow">
+                    <i class="fa-solid fa-plus"></i> নতুন অর্ডার
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        <!-- Stats Row -->
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+            <div class="glass-card p-3 rounded-lg shadow border-l-4 border-indigo-500">
+                <p class="text-xs text-gray-500 font-medium">মোট অর্ডার</p>
+                <h3 id="stat-total" class="text-xl font-bold text-gray-800">0</h3>
+            </div>
+            <div class="glass-card p-3 rounded-lg shadow border-l-4 border-amber-500">
+                <p class="text-xs text-gray-500 font-medium">প্রিন্টিং চলমান</p>
+                <h3 id="stat-printing" class="text-xl font-bold text-amber-600">0</h3>
+            </div>
+            <div class="glass-card p-3 rounded-lg shadow border-l-4 border-emerald-500">
+                <p class="text-xs text-gray-500 font-medium">প্রিন্ট সম্পন্ন</p>
+                <h3 id="stat-completed" class="text-xl font-bold text-emerald-600">0</h3>
+            </div>
+            <div class="glass-card p-3 rounded-lg shadow border-l-4 border-blue-500">
+                <p class="text-xs text-gray-500 font-medium">মোট ক্যাশ জমা</p>
+                <h3 id="stat-paid" class="text-xl font-bold text-blue-600">৳0</h3>
+            </div>
+            <div class="glass-card p-3 rounded-lg shadow border-l-4 border-rose-500">
+                <p class="text-xs text-gray-500 font-medium">মোট বাকি (Due)</p>
+                <h3 id="stat-due" class="text-xl font-bold text-rose-600">৳0</h3>
+            </div>
+        </div>
+
+        <!-- Orders Table Section -->
+        <div class="glass-card rounded-lg shadow-lg overflow-hidden mb-6">
+            <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center flex-wrap gap-3">
+                <h3 class="font-bold text-lg text-gray-800"><i class="fa-solid fa-list-check text-indigo-600 mr-2"></i>অর্ডার ও প্রিন্টিং তালিকা</h3>
+                <div class="flex gap-2">
+                    <input type="text" id="search-input" onkeyup="filterOrders()" placeholder="মেমো / নাম / ফোন নম্বর..." class="border rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-gray-100/80 text-gray-600 uppercase text-xs border-b">
+                            <th class="py-3 px-3">মেমো/তারিখ</th>
+                            <th class="py-3 px-3">গ্রাহক ও ফোন</th>
+                            <th class="py-3 px-3">প্রিন্ট ও সাইজ বিবরণ</th>
+                            <th class="py-3 px-3">মেমো প্রস্তুতকারক</th>
+                            <th class="py-3 px-3">হিসাব (মোট/জমা/বাকি)</th>
+                            <th class="py-3 px-3 text-center">প্রিন্টিং স্ট্যাটাস</th>
+                            <th class="py-3 px-3 text-center">অ্যাকশন</th>
+                        </tr>
+                    </thead>
+                    <tbody id="order-table-body" class="divide-y divide-gray-200">
+                        <!-- Dynamic Rows -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Customer Status Message Box + mram Bulk SMS Integration -->
+        <div class="glass-card rounded-lg shadow-lg p-5 border border-indigo-100">
+            <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+                <h3 class="font-bold text-md text-indigo-800 flex items-center gap-2">
+                    <i class="fa-solid fa-comment-sms text-indigo-600"></i> কাস্টমার মেসেজ বক্স (mram Bulk SMS)
+                </h3>
+                <div class="flex gap-2 flex-wrap">
+                    <button onclick="checkSmsBalance()" class="bg-slate-700 hover:bg-slate-800 text-white px-3 py-1.5 rounded text-xs font-semibold shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-wallet"></i> ব্যালেন্স চেক
+                    </button>
+                    <button onclick="sendBulkSMS()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded text-xs font-semibold shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-paper-plane"></i> SMS পাঠান
+                    </button>
+                    <button onclick="openBulkSmsSite()" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded text-xs font-semibold shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-up-right-from-square"></i> mram পোর্টাল
+                    </button>
+                    <button onclick="copyGeneratedMessage()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-1.5 rounded text-xs font-semibold shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-copy"></i> কপি করুন
+                    </button>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-2 mb-2">
+                <input type="text" id="sms-target-phone" placeholder="নম্বর (017... বা একাধিক + দিয়ে)" class="border border-slate-300 rounded px-3 py-1.5 text-sm bg-white">
+                <div class="md:col-span-3 text-xs text-slate-600 flex items-center px-2">
+                    <span id="sms-gateway-status">গেটওয়ে: mram SMS API যুক্ত আছে</span>
+                </div>
+            </div>
+            <textarea id="customer-msg-box" rows="3" class="w-full bg-slate-50 border border-slate-300 rounded p-3 text-sm text-gray-800 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400" placeholder="তালিকা থেকে প্রিন্টিং স্ট্যাটাস পরিবর্তন করলে কাস্টমারকে পাঠানোর জন্য মেসেজ এখানে অটোমেটিক তৈরি হয়ে যাবে..."></textarea>
+        </div>
+    </main>
+
+    <!-- Settings & Customization Modal -->
+    <div id="settings-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full p-6 my-8 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b pb-3 mb-4">
+                <h3 class="text-lg font-bold text-indigo-700"><i class="fa-solid fa-sliders mr-2"></i>দোকান, মেমো ও mram SMS API সেটিংস</h3>
+                <button onclick="closeSettingsModal()" class="text-gray-400 hover:text-gray-600 text-xl font-bold">&times;</button>
+            </div>
+            
+            <div class="space-y-4">
+                <h4 class="font-bold text-gray-700 text-sm border-b pb-1">১. মেমো হেডার ও দোকান তথ্য</h4>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">প্রতিষ্ঠানের নাম (Memo Title)</label>
+                        <input type="text" id="cfg-store-name" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">হটলাইন / মোবাইল নম্বর</label>
+                        <input type="text" id="cfg-store-phone" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">দোকানের ঠিকানা / লোকেশন</label>
+                        <input type="text" id="cfg-store-address" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">লোগো URL (Favicon & Header Logo)</label>
+                        <input type="text" id="cfg-store-logo" placeholder="https://example.com/logo.png" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">কাস্টমার মেমোর ফুটার নোট</label>
+                        <textarea id="cfg-memo-footer" rows="2" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500"></textarea>
+                    </div>
+                </div>
+
+                <h4 class="font-bold text-gray-700 text-sm border-b pb-1 pt-2">২. কাস্টমার অটো মেসেজ টেমপ্লেট</h4>
+                <div>
+                    <textarea id="cfg-sms-template" rows="2" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">প্রিয় {name}, আপনার মেমো {memo} এর প্রিন্টিং আপডেট: "{status}"। মোট বিল: ৳{total}, জমা: ৳{paid}, বাকি: ৳{due}। ধন্যবাদ, ব্রাদার্স ফ্যাশন সিটি।</textarea>
+                </div>
+
+                <h4 class="font-bold text-gray-700 text-sm border-b pb-1 pt-2">৩. mram বাল্ক SMS API কনফিগারেশন</h4>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded border">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">পোর্টাল URL</label>
+                        <input type="text" id="cfg-sms-portal-url" class="w-full border rounded px-3 py-2 text-sm bg-white">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">SMS API Endpoint URL</label>
+                        <input type="text" id="cfg-sms-api-url" class="w-full border rounded px-3 py-2 text-sm bg-white">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">API Key</label>
+                        <input type="text" id="cfg-sms-api-key" class="w-full border rounded px-3 py-2 text-sm bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Approved Sender ID</label>
+                        <input type="text" id="cfg-sms-sender-id" placeholder="8809601017880" class="w-full border rounded px-3 py-2 text-sm bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">SMS Type</label>
+                        <select id="cfg-sms-type" class="w-full border rounded px-3 py-2 text-sm bg-white">
+                            <option value="unicode">unicode (বাংলা SMS)</option>
+                            <option value="text">text (ইংরেজি SMS)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Label</label>
+                        <select id="cfg-sms-label" class="w-full border rounded px-3 py-2 text-sm bg-white">
+                            <option value="transactional">transactional</option>
+                            <option value="promotional">promotional</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Optional Proxy URL (CORS এড়ালে)</label>
+                        <input type="text" id="cfg-sms-proxy-url" placeholder="https://your-server/sms-proxy.php" class="w-full border rounded px-3 py-2 text-sm bg-white">
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-2 border-t pt-4">
+                <button onclick="closeSettingsModal()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded text-sm font-medium">বাতিল</button>
+                <button onclick="saveSettings()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded text-sm font-medium shadow">সংরক্ষণ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Order Modal -->
+    <div id="order-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full p-6 my-8 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b pb-3 mb-4">
+                <h3 id="modal-title" class="text-lg font-bold text-emerald-700"><i class="fa-solid fa-cart-plus mr-2"></i>নতুন অর্ডার ও প্রিন্টিং এন্ট্রি</h3>
+                <button onclick="closeOrderModal()" class="text-gray-400 hover:text-gray-600 text-xl font-bold">&times;</button>
+            </div>
+            
+            <form id="order-form" onsubmit="handleOrderSubmit(event)" class="space-y-4">
+                <input type="hidden" id="edit-order-id" value="">
+                
+                <div class="bg-amber-50 p-3 rounded-lg border border-amber-300">
+                    <label class="block text-xs font-bold text-amber-900 mb-1">মেমোটি কে তৈরি করলো? (বাধ্যতামূলক নির্বাচন করুন) <span class="text-rose-600">*</span></label>
+                    <select id="order-created-by" required class="w-full border-2 border-amber-400 rounded px-3 py-2 text-sm bg-white font-bold text-amber-900 focus:ring-2 focus:ring-amber-500">
+                        <option value="">-- মেমো প্রস্তুতকারক সিলেক্ট করুন --</option>
+                        <option value="Shohidul">Shohidul (শহিদুল)</option>
+                        <option value="Rana">Rana (রানা)</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">মেমো নম্বর</label>
+                        <input type="text" id="order-memo" required class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">তারিখ</label>
+                        <input type="date" id="order-date" required class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">গ্রাহকের নাম</label>
+                        <input type="text" id="order-name" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">মোবাইল নম্বর</label>
+                        <input type="text" id="order-phone" placeholder="017xxxxxxxx" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <div class="bg-emerald-50 p-4 rounded-lg border border-emerald-200 space-y-3">
+                    <h4 class="font-bold text-xs uppercase text-emerald-800 border-b border-emerald-300 pb-1">প্রিন্ট ও প্রাইসিং কনফিগারেশন</h4>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">প্রিন্টের ধরন (Type)</label>
+                            <select id="order-print-type" onchange="autoCalculatePrintPrice()" class="w-full border rounded px-2.5 py-1.5 text-sm bg-white font-semibold text-emerald-800">
+                                <option value="DTF">DTF (ডিটিএফ)</option>
+                                <option value="Sublimation">Sublimation (সাবলিমেশন)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">সাইজ (Size)</label>
+                            <select id="order-size" class="w-full border rounded px-2.5 py-1.5 text-sm bg-white font-medium">
+                                <option value="M">M</option>
+                                <option value="L">L</option>
+                                <option value="XL">XL</option>
+                                <option value="XXL">XXL</option>
+                                <option value="3XL">3XL</option>
+                                <option value="Custom Size">Custom Size (কাস্টম)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">প্রিন্ট পজিশন (Position)</label>
+                            <select id="order-print-side" class="w-full border rounded px-2.5 py-1.5 text-sm bg-white font-medium">
+                                <option value="সামনের পার্ট (Front Side)">সামনের পার্ট (Front Side)</option>
+                                <option value="পিছনের পার্ট (Back Side)">পিছনের পার্ট (Back Side)</option>
+                                <option value="সামনে ও পিছনে (Both Side)">সামনে ও পিছনে (Both Side)</option>
+                                <option value="বুকে (Chest Logo)">বুকে (Chest Logo)</option>
+                                <option value="হাতা (Sleeve Print)">হাতা (Sleeve Print)</option>
+                                <option value="কাস্টম পজিশন">কাস্টম পজিশন</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">প্রিন্ট নাম (Print Name Box)</label>
+                            <input type="text" id="order-print-name" oninput="autoCalculatePrintPrice()" placeholder="যেমন: MUSA" class="w-full border rounded px-3 py-1.5 text-sm font-semibold uppercase">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">প্রিন্ট নম্বর (Print Number Box)</label>
+                            <input type="text" id="order-print-number" oninput="autoCalculatePrintPrice()" placeholder="যেমন: 07" class="w-full border rounded px-3 py-1.5 text-sm font-semibold">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="flex items-center gap-2 bg-white p-2 rounded border">
+                            <input type="checkbox" id="order-has-logo" onchange="autoCalculatePrintPrice()" class="h-4 w-4 text-emerald-600 rounded">
+                            <label for="order-has-logo" class="text-xs font-semibold text-gray-700">লোগো প্রিন্ট (Logo Included)</label>
+                        </div>
+                        <div class="flex items-center gap-2 bg-white p-2 rounded border">
+                            <input type="checkbox" id="order-has-photo" onchange="autoCalculatePrintPrice()" class="h-4 w-4 text-emerald-600 rounded">
+                            <label for="order-has-photo" class="text-xs font-semibold text-gray-700">ছবি প্রিন্ট (Photo Included)</label>
+                        </div>
+                    </div>
+
+                    <div class="text-right text-xs text-emerald-800 font-bold" id="auto-price-hint">
+                        অটোমেটিক হিসাবকৃত প্রিন্ট মূল্য: ৳<span id="calculated-print-charge">0</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">পণ্যের বিস্তারিত (Product Details)</label>
+                    <textarea id="order-details" rows="2" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500" placeholder="যেমন: Polo Jersey (Black)"></textarea>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 bg-gray-50 p-3 rounded border">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">মোট বিল (৳)</label>
+                        <input type="number" id="order-total" required oninput="calculateBalance()" class="w-full border rounded px-2 py-1 text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">জমা/অগ্রিম (৳)</label>
+                        <input type="number" id="order-paid" value="0" oninput="calculateBalance()" class="w-full border rounded px-2 py-1 text-sm font-bold text-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">বাকি (৳)</label>
+                        <input type="number" id="order-due" readonly class="w-full border rounded px-2 py-1 text-sm font-bold text-rose-600 bg-gray-100">
+                    </div>
+                </div>
+
+                <div class="mt-6 flex justify-end gap-2 border-t pt-4">
+                    <button type="button" onclick="closeOrderModal()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded text-sm font-medium">বাতিল</button>
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded text-sm font-medium shadow">সংরক্ষণ করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Thermal Receipt Template (Separate 2-Step Print) -->
+    <div id="print-container">
+        <!-- ১ম কপি: কাস্টমার কপি -->
+        <div id="printable-customer-copy" class="receipt-copy">
+            <div style="text-align: center; background: #000; color: #fff; font-weight: 900; font-size: 12px; padding: 3px; margin-bottom: 5px; letter-spacing: 1px;">
+                *** কাস্টমার কপি (CUSTOMER COPY) ***
+            </div>
+            <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 6px;">
+                <img class="receipt-logo-img" src="" style="max-height: 42px; margin: 0 auto 4px auto; display: block;" alt="Logo">
+                <h2 class="r-store-name" style="font-size: 17px; font-weight: bold; margin: 0; text-transform: uppercase;">ব্রাদার্স ফ্যাশন সিটি</h2>
+                <p style="margin: 2px 0; font-size: 11px; font-weight: bold;">📍 লোকেশন: <span class="r-store-address">কর্তিমারী বাজার, রৌমারী, কুড়িগ্রাম</span></p>
+                <p style="margin: 2px 0; font-size: 12px; font-weight: 900;">📞 মোবাইল: <span class="r-store-phone">017XXXXXXXX</span></p>
+            </div>
+            
+            <div style="margin-bottom: 6px; font-size: 12px; border-bottom: 1.5px dashed #000; padding-bottom: 5px;">
+                <div><strong>মেমো নম্বর:</strong> <span class="r-memo" style="font-size: 14px; font-weight: bold;">---</span></div>
+                <div><strong>তারিখ:</strong> <span class="r-date" style="font-weight: bold;">---</span></div>
+                <div style="font-size: 12px; margin-top: 2px;"><strong>মেমো প্রস্তুতকারক:</strong> <span class="r-created-by" style="font-weight: bold;">---</span></div>
+                <div style="margin-top: 2px;"><strong>গ্রাহকের নাম:</strong> <span class="r-name" style="font-size: 13px; font-weight: bold;">---</span></div>
+                <div><strong>মোবাইল:</strong> <span class="r-phone" style="font-size: 13px; font-weight: bold;">---</span></div>
+            </div>
+
+            <div style="border: 1.5px solid #000; padding: 5px; margin-bottom: 6px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12px; border-bottom: 1px dashed #000; padding-bottom: 3px; margin-bottom: 4px;">
+                    <div><strong>টাইপ:</strong> <span class="r-print-type">---</span></div>
+                    <div><strong>সাইজ:</strong> <span class="r-size" style="font-weight: 900;">---</span></div>
+                </div>
+                <div style="font-size: 12px;"><strong>প্রিন্ট নাম:</strong> <span class="r-print-name" style="font-weight: 900; font-size: 14px;">---</span></div>
+                <div style="font-size: 12px;"><strong>প্রিন্ট নম্বর:</strong> <span class="r-print-no" style="font-weight: 900; font-size: 14px;">---</span></div>
+                <div style="font-size: 11px; margin-top: 2px;"><strong>পজিশন:</strong> <span class="r-print-side">---</span></div>
+                <div class="r-extras-container" style="font-size: 11px; font-weight: bold; margin-top: 3px; display: none;">
+                    <strong>অতিরিক্ত:</strong> <span class="r-extras">---</span>
+                </div>
+            </div>
+
+            <div style="border-bottom: 1px dashed #000; padding: 4px 0; margin-bottom: 6px; font-size: 11px;">
+                <div style="font-weight: bold;">পণ্যের বিবরণ:</div>
+                <div class="r-details" style="white-space: pre-wrap; font-size: 11px;">---</div>
+            </div>
+
+            <div style="font-size: 12px; text-align: right; margin-bottom: 8px;">
+                <div>মোট বিল: ৳<span class="r-total" style="font-weight: bold;">0.00</span></div>
+                <div>জমা / অগ্রিম: ৳<span class="r-paid" style="font-weight: bold;">0.00</span></div>
+                <div style="font-size: 14px; font-weight: bold; border-top: 2px solid #000; padding-top: 3px; margin-top: 2px;">
+                    বাকি (Due): ৳<span class="r-due">0.00</span>
+                </div>
+            </div>
+
+            <div style="border: 2px solid #000; background: #f2f2f2; padding: 6px; margin: 6px 0; text-align: center; font-size: 11px; font-weight: 900; line-height: 1.4;">
+                ⚠ অনুগ্রহ করে আপনার অর্ডার, প্রিন্টের নাম, নম্বর, সাইজ এবং হিসাব সঠিকভাবে যাচাই করে নিন। পরে কোনো ভুলের জন্য দোকান কর্তৃপক্ষ দায়ী থাকবে না।
+            </div>
+
+            <div style="text-align: center; font-size: 10px; border-top: 1px dashed #000; padding-top: 5px; margin-top: 5px;">
+                <div class="r-memo-footer" style="font-weight: bold; font-size: 10px; white-space: pre-wrap; margin-bottom: 3px;">ধন্যবাদ আবার আসবেন!</div>
+                <p style="margin: 1px 0; font-size: 9px; font-weight: bold;">©BrothersFC , website: bfcbd.shop</p>
+            </div>
+        </div>
+
+        <!-- ২য় কপি: শপ কপি -->
+        <div id="printable-shop-copy" class="receipt-copy">
+            <div style="text-align: center; background: #000; color: #fff; font-weight: 900; font-size: 12px; padding: 3px; margin-bottom: 6px; letter-spacing: 1px;">
+                *** শপ কপি (SHOP COPY) ***
+            </div>
+            
+            <div style="margin-bottom: 6px; font-size: 12px; border-bottom: 1.5px dashed #000; padding-bottom: 5px;">
+                <div><strong>মেমো নম্বর:</strong> <span class="r-memo" style="font-size: 15px; font-weight: 900;">---</span></div>
+                <div style="margin-top: 2px;"><strong>গ্রাহকের নাম:</strong> <span class="r-name" style="font-size: 13px; font-weight: bold;">---</span></div>
+                <div><strong>মোবাইল নম্বর:</strong> <span class="r-phone" style="font-size: 13px; font-weight: bold;">---</span></div>
+            </div>
+
+            <div style="border: 2.5px solid #000; padding: 6px; margin-bottom: 6px; background-color: #fff;">
+                <div style="font-size: 13px; font-weight: bold; border-bottom: 2px solid #000; margin-bottom: 5px; padding-bottom: 2px; text-align: center; text-transform: uppercase;">*** প্রিন্ট নির্দেশাবলী ***</div>
+                
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #000; padding-bottom: 4px; margin-bottom: 5px; font-size: 12px;">
+                    <div><strong>টাইপ:</strong> <span class="r-print-type" style="font-weight: bold;">---</span></div>
+                    <div><strong>সাইজ:</strong> <span class="r-size" style="font-weight: 900; font-size: 14px;">---</span></div>
+                </div>
+
+                <div style="border: 2px solid #000; padding: 6px; margin-bottom: 5px; text-align: center; background: #fff;">
+                    <div style="font-size: 11px; text-transform: uppercase; font-weight: 900; color: #000; border-bottom: 1px solid #000; margin-bottom: 3px; padding-bottom: 1px;">প্রিন্ট নাম (PRINT NAME)</div>
+                    <div class="r-print-name" style="font-size: 22px; font-weight: 900; letter-spacing: 1px; color: #000; line-height: 1.2; word-break: break-all;">---</div>
+                </div>
+
+                <div style="border: 2px solid #000; padding: 6px; margin-bottom: 5px; text-align: center; background: #fff;">
+                    <div style="font-size: 11px; text-transform: uppercase; font-weight: 900; color: #000; border-bottom: 1px solid #000; margin-bottom: 3px; padding-bottom: 1px;">প্রিন্ট নম্বর (PRINT NUMBER)</div>
+                    <div class="r-print-no" style="font-size: 26px; font-weight: 900; color: #000; line-height: 1.1;">---</div>
+                </div>
+
+                <div style="font-size: 12px; margin-top: 4px; font-weight: bold;">পজিশন: <span class="r-print-side" style="font-size: 13px; font-weight: 900; text-decoration: underline;">---</span></div>
+                <div class="r-extras-container" style="font-size: 11px; font-weight: bold; margin-top: 4px; padding-top: 3px; border-top: 1px dashed #000; display: none;">
+                    <strong>অতিরিক্ত:</strong> <span class="r-extras" style="font-weight: 900; color: #000;">---</span>
+                </div>
+            </div>
+
+            <div style="font-size: 12px; text-align: right; margin-top: 6px; border-top: 1.5px dashed #000; padding-top: 5px;">
+                <div>মোট বিল: ৳<span class="r-total" style="font-weight: bold;">0.00</span></div>
+                <div>জমা / অগ্রিম: ৳<span class="r-paid" style="font-weight: bold;">0.00</span></div>
+                <div style="font-size: 15px; font-weight: 900; border-top: 2px solid #000; padding-top: 3px; margin-top: 2px;">
+                    বাকি (Due): ৳<span class="r-due">0.00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JS Logic -->
+    <script>
+        const STORAGE_ORDERS = 'pos_orders_v5';
+        const STORAGE_SETTINGS = 'sms_settings_mram_v2';
+
+        let orders = JSON.parse(localStorage.getItem(STORAGE_ORDERS)) || [
+            { 
+                id: 1, memo: 'M-1001', date: '2026-11-10', createdBy: 'Shohidul', name: 'মুসা রানা', phone: '01712345678',
+                printType: 'DTF', size: 'L', printName: 'MUSA', printNo: '07', printSide: 'সামনের পার্ট (Front Side)',
+                hasLogo: false, hasPhoto: false, details: 'Polo Shirt - Black', total: 120, paid: 120, due: 0, 
+                printStatus: 'সামনের পার্ট সম্পন্ন' 
+            }
+        ];
+
+        let settings = JSON.parse(localStorage.getItem(STORAGE_SETTINGS)) || {
+            storeName: 'ব্রাদার্স ফ্যাশন সিটি',
+            storePhone: '017XXXXXXXX',
+            storeAddress: 'কর্তিমারী বাজার, রৌমারী, কুড়িগ্রাম',
+            storeLogo: 'https://via.placeholder.com/40?text=BFC',
+            memoFooter: 'বিক্রিত মাল ফেরত নেওয়া হয় না। ধন্যবাদ আবার আসবেন!',
+            smsTemplate: 'প্রিয় {name}, আপনার মেমো {memo} এর প্রিন্টিং আপডেট: "{status}"। মোট বিল: ৳{total}, জমা: ৳{paid}, বাকি: ৳{due}। ধন্যবাদ, ব্রাদার্স ফ্যাশন সিটি।',
+            smsPortalUrl: 'https://msg.mram.com.bd',
+            smsApiUrl: 'https://msg.mram.com.bd/smsapi',
+            smsApiKey: 'C4000836695b742d63c0d8.95059735',
+            smsSenderId: '8809601017880',
+            smsType: 'unicode',
+            smsLabel: 'transactional',
+            smsProxyUrl: ''
+        };
+
+        window.onload = function() {
+            loadSettings();
+            renderOrders();
+            updateStats();
+        };
+
+        function setFavicon(url) {
+            if(!url) return;
+            let link = document.querySelector("link[rel*='icon']") || document.createElement('link');
+            link.type = 'image/x-icon';
+            link.rel = 'shortcut icon';
+            link.href = url;
+            document.getElementsByTagName('head')[0].appendChild(link);
+        }
+
+        function setClassText(className, text) {
+            document.querySelectorAll('.' + className).forEach(el => {
+                el.innerText = text;
+            });
+        }
+
+        function loadSettings() {
+            document.getElementById('cfg-store-name').value = settings.storeName || '';
+            document.getElementById('cfg-store-phone').value = settings.storePhone || '';
+            document.getElementById('cfg-store-address').value = settings.storeAddress || '';
+            document.getElementById('cfg-store-logo').value = settings.storeLogo || '';
+            document.getElementById('cfg-memo-footer').value = settings.memoFooter || '';
+            document.getElementById('cfg-sms-template').value = settings.smsTemplate || '';
+            document.getElementById('cfg-sms-portal-url').value = settings.smsPortalUrl || 'https://msg.mram.com.bd';
+            document.getElementById('cfg-sms-api-url').value = settings.smsApiUrl || 'https://msg.mram.com.bd/smsapi';
+            document.getElementById('cfg-sms-api-key').value = settings.smsApiKey || '';
+            document.getElementById('cfg-sms-sender-id').value = settings.smsSenderId || '8809601017880';
+            document.getElementById('cfg-sms-type').value = settings.smsType || 'unicode';
+            document.getElementById('cfg-sms-label').value = settings.smsLabel || 'transactional';
+            document.getElementById('cfg-sms-proxy-url').value = settings.smsProxyUrl || '';
+
+            document.getElementById('header-store-name').innerText = settings.storeName;
+            document.getElementById('header-logo').src = settings.storeLogo || 'https://via.placeholder.com/40?text=BFC';
+            
+            document.querySelectorAll('.receipt-logo-img').forEach(img => {
+                img.src = settings.storeLogo || '';
+            });
+            setClassText('r-store-name', settings.storeName);
+            setClassText('r-store-address', settings.storeAddress);
+            setClassText('r-store-phone', settings.storePhone);
+            setClassText('r-memo-footer', settings.memoFooter || 'ধন্যবাদ আবার আসবেন!');
+
+            const statusEl = document.getElementById('sms-gateway-status');
+            const senderInfo = settings.smsSenderId ? ` | Sender: ${settings.smsSenderId}` : '';
+            statusEl.innerHTML = `<span class="text-emerald-700 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>mram API যুক্ত (${settings.smsType || 'unicode'}${senderInfo})</span>`;
+
+            setFavicon(settings.storeLogo);
+        }
+
+        function saveSettings() {
+            settings.storeName = document.getElementById('cfg-store-name').value;
+            settings.storePhone = document.getElementById('cfg-store-phone').value;
+            settings.storeAddress = document.getElementById('cfg-store-address').value;
+            settings.storeLogo = document.getElementById('cfg-store-logo').value;
+            settings.memoFooter = document.getElementById('cfg-memo-footer').value;
+            settings.smsTemplate = document.getElementById('cfg-sms-template').value;
+            settings.smsPortalUrl = document.getElementById('cfg-sms-portal-url').value.trim();
+            settings.smsApiUrl = document.getElementById('cfg-sms-api-url').value.trim();
+            settings.smsApiKey = document.getElementById('cfg-sms-api-key').value.trim();
+            settings.smsSenderId = document.getElementById('cfg-sms-sender-id').value.trim() || '8809601017880';
+            settings.smsType = document.getElementById('cfg-sms-type').value;
+            settings.smsLabel = document.getElementById('cfg-sms-label').value;
+            settings.smsProxyUrl = document.getElementById('cfg-sms-proxy-url').value.trim();
+
+            localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(settings));
+            loadSettings();
+            closeSettingsModal();
+            Swal.fire('সফল!', 'সেটিংস ও mram SMS API সেভ হয়েছে।', 'success');
+        }
+
+        function openSettingsModal() { document.getElementById('settings-modal').classList.remove('hidden'); }
+        function closeSettingsModal() { document.getElementById('settings-modal').classList.add('hidden'); }
+        
+        function openOrderModal() {
+            document.getElementById('edit-order-id').value = '';
+            document.getElementById('modal-title').innerHTML = '<i class="fa-solid fa-cart-plus mr-2"></i>নতুন অর্ডার ও প্রিন্টিং এন্ট্রি';
+            document.getElementById('order-created-by').value = '';
+            document.getElementById('order-memo').value = 'M-' + (1000 + orders.length + 1);
+            document.getElementById('order-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('order-has-logo').checked = false;
+            document.getElementById('order-has-photo').checked = false;
+            autoCalculatePrintPrice();
+            document.getElementById('order-modal').classList.remove('hidden');
+        }
+
+        function closeOrderModal() {
+            document.getElementById('order-modal').classList.add('hidden');
+            document.getElementById('order-form').reset();
+            document.getElementById('edit-order-id').value = '';
+        }
+
+        function autoCalculatePrintPrice() {
+            const printType = document.getElementById('order-print-type').value;
+            const hasName = document.getElementById('order-print-name').value.trim() !== '';
+            const hasNumber = document.getElementById('order-print-number').value.trim() !== '';
+            const hasLogo = document.getElementById('order-has-logo').checked;
+            const hasPhoto = document.getElementById('order-has-photo').checked;
+
+            let charge = 0;
+
+            if (printType === 'DTF') {
+                if (hasName && hasNumber) charge += 120;
+                else if (hasName || hasNumber) charge += 80;
+                if (hasPhoto) charge += 100;
+            } else if (printType === 'Sublimation') {
+                if (hasName && hasNumber) charge += 50;
+                else if (hasName || hasNumber) charge += 30;
+                if (hasPhoto) charge += 50;
+            }
+
+            if (hasLogo) charge += 20;
+
+            document.getElementById('calculated-print-charge').innerText = charge;
+            
+            if(!document.getElementById('edit-order-id').value && charge > 0) {
+                document.getElementById('order-total').value = charge;
+                calculateBalance();
+            }
+        }
+
+        function calculateBalance() {
+            const total = parseFloat(document.getElementById('order-total').value) || 0;
+            const paid = parseFloat(document.getElementById('order-paid').value) || 0;
+            document.getElementById('order-due').value = Math.max(0, total - paid);
+        }
+
+        function handleOrderSubmit(e) {
+            e.preventDefault();
+            const createdBy = document.getElementById('order-created-by').value;
+            
+            if (!createdBy || (createdBy !== 'Shohidul' && createdBy !== 'Rana')) {
+                Swal.fire('সতর্কতা!', 'মেমোটি কে তৈরি করলো (Shohidul অথবা Rana) সিলেক্ট করুন।', 'warning');
+                return;
+            }
+
+            const editId = document.getElementById('edit-order-id').value;
+            const total = parseFloat(document.getElementById('order-total').value) || 0;
+            const paid = parseFloat(document.getElementById('order-paid').value) || 0;
+            const due = Math.max(0, total - paid);
+
+            if (editId) {
+                const idx = orders.findIndex(o => o.id == editId);
+                if (idx !== -1) {
+                    orders[idx] = {
+                        ...orders[idx],
+                        createdBy,
+                        memo: document.getElementById('order-memo').value,
+                        date: document.getElementById('order-date').value,
+                        name: document.getElementById('order-name').value.trim() || 'সাধারণ গ্রাহক',
+                        phone: document.getElementById('order-phone').value.trim() || 'N/A',
+                        printType: document.getElementById('order-print-type').value,
+                        size: document.getElementById('order-size').value,
+                        printName: document.getElementById('order-print-name').value,
+                        printNo: document.getElementById('order-print-number').value,
+                        printSide: document.getElementById('order-print-side').value,
+                        hasLogo: document.getElementById('order-has-logo').checked,
+                        hasPhoto: document.getElementById('order-has-photo').checked,
+                        details: document.getElementById('order-details').value.trim() || 'প্রিন্ট অর্ডার',
+                        total, paid, due
+                    };
+                }
+            } else {
+                orders.unshift({
+                    id: Date.now(),
+                    createdBy,
+                    memo: document.getElementById('order-memo').value,
+                    date: document.getElementById('order-date').value,
+                    name: document.getElementById('order-name').value.trim() || 'সাধারণ গ্রাহক',
+                    phone: document.getElementById('order-phone').value.trim() || 'N/A',
+                    printType: document.getElementById('order-print-type').value,
+                    size: document.getElementById('order-size').value,
+                    printName: document.getElementById('order-print-name').value,
+                    printNo: document.getElementById('order-print-number').value,
+                    printSide: document.getElementById('order-print-side').value,
+                    hasLogo: document.getElementById('order-has-logo').checked,
+                    hasPhoto: document.getElementById('order-has-photo').checked,
+                    details: document.getElementById('order-details').value.trim() || 'প্রিন্ট অর্ডার',
+                    total, paid, due,
+                    printStatus: 'পেন্ডিং'
+                });
+            }
+
+            localStorage.setItem(STORAGE_ORDERS, JSON.stringify(orders));
+            renderOrders();
+            updateStats();
+            closeOrderModal();
+            Swal.fire('সফল!', editId ? 'অর্ডার আপডেট হয়েছে।' : 'নতুন অর্ডার সেভ হয়েছে।', 'success');
+        }
+
+        function editOrder(id) {
+            const o = orders.find(item => item.id == id);
+            if (!o) return;
+
+            document.getElementById('edit-order-id').value = o.id;
+            document.getElementById('modal-title').innerHTML = '<i class="fa-solid fa-pen-to-square mr-2"></i>অর্ডার সংশোধন (Edit Order)';
+            document.getElementById('order-created-by').value = o.createdBy || '';
+            document.getElementById('order-memo').value = o.memo;
+            document.getElementById('order-date').value = o.date;
+            document.getElementById('order-name').value = o.name;
+            document.getElementById('order-phone').value = o.phone;
+            document.getElementById('order-print-type').value = o.printType || 'DTF';
+            document.getElementById('order-size').value = o.size || 'L';
+            document.getElementById('order-print-name').value = o.printName || '';
+            document.getElementById('order-print-number').value = o.printNo || '';
+            document.getElementById('order-print-side').value = o.printSide || 'সামনের পার্ট (Front Side)';
+            document.getElementById('order-has-logo').checked = !!o.hasLogo;
+            document.getElementById('order-has-photo').checked = !!o.hasPhoto;
+            document.getElementById('order-details').value = o.details || '';
+            document.getElementById('order-total').value = o.total;
+            document.getElementById('order-paid').value = o.paid;
+            document.getElementById('order-due').value = o.due;
+
+            autoCalculatePrintPrice();
+            document.getElementById('order-modal').classList.remove('hidden');
+        }
+
+        function payFullDue(id) {
+            const idx = orders.findIndex(o => o.id == id);
+            if (idx === -1) return;
+
+            const dueAmt = orders[idx].due;
+            if (dueAmt <= 0) {
+                Swal.fire('তথ্য', 'এই অর্ডারে কোনো বাকি টাকা নেই!', 'info');
+                return;
+            }
+
+            Swal.fire({
+                title: 'এক ক্লিকে বাকি পরিশোধ',
+                text: `মেমো ${orders[idx].memo}-এর বাকি ৳${dueAmt} পূর্ণ পরিশোধ দেখানো হবে?`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'হ্যাঁ, পরিশোধ সম্পন্ন করুন',
+                cancelButtonText: 'বাতিল'
+            }).then((r) => {
+                if (r.isConfirmed) {
+                    orders[idx].paid = orders[idx].total;
+                    orders[idx].due = 0;
+                    localStorage.setItem(STORAGE_ORDERS, JSON.stringify(orders));
+                    renderOrders();
+                    updateStats();
+                    generateCustomerMsg(orders[idx], orders[idx].printStatus);
+                    Swal.fire('সফল!', 'বাকি টাকা ক্যাশে জমা হিসেবে আপডেট করা হয়েছে।', 'success');
+                }
+            });
+        }
+
+        function renderOrders(filteredList = null) {
+            const list = filteredList || orders;
+            const tbody = document.getElementById('order-table-body');
+            tbody.innerHTML = '';
+
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-gray-500">কোনো অর্ডার পাওয়া যায়নি</td></tr>`;
+                return;
+            }
+
+            list.forEach((o, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-indigo-50/40 transition';
+
+                const statuses = [
+                    'পেন্ডিং', 'প্রিন্টিং শুরু', 'সামনের পার্ট সম্পন্ন',
+                    'পিছনের পার্ট সম্পন্ন', 'হাতা/বুকে সম্পন্ন',
+                    'প্রিন্ট সম্পন্ন (Ready)', 'ডেলিভার্ড'
+                ];
+
+                let statusOptions = statuses.map(s => 
+                    `<option value="${s}" ${o.printStatus === s ? 'selected' : ''}>${s}</option>`
+                ).join('');
+
+                const dueBtnClass = o.due > 0 
+                    ? 'bg-rose-100 text-rose-700 hover:bg-rose-200 border border-rose-300' 
+                    : 'bg-gray-100 text-gray-400 cursor-not-allowed';
+
+                tr.innerHTML = `
+                    <td class="py-3 px-3 font-bold text-indigo-600">${o.memo}<div class="text-[10px] text-gray-400 font-normal">${o.date}</div></td>
+                    <td class="py-3 px-3">
+                        <div class="font-medium text-gray-800">${o.name}</div>
+                        <div class="text-xs text-gray-500">${o.phone}</div>
+                    </td>
+                    <td class="py-3 px-3 text-xs">
+                        <div class="font-bold text-gray-800">${o.printType || 'DTF'} | সাইজ: ${o.size || 'L'}</div>
+                        <div class="text-gray-600">নাম: <strong>${o.printName || '-'}</strong> | নং: <strong>${o.printNo || '-'}</strong></div>
+                        <div class="text-indigo-700 font-semibold">${o.printSide}</div>
+                    </td>
+                    <td class="py-3 px-3 text-xs font-bold text-indigo-900">
+                        <span class="bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded text-indigo-700">${o.createdBy || 'N/A'}</span>
+                    </td>
+                    <td class="py-3 px-3 text-xs">
+                        <div>বিল: ৳${o.total}</div>
+                        <div class="text-emerald-600">জমা: ৳${o.paid}</div>
+                        <div class="font-bold text-rose-600">বাকি: ৳${o.due}</div>
+                    </td>
+                    <td class="py-3 px-3 text-center">
+                        <select onchange="changePrintStatus(${index}, this.value)" class="border border-indigo-300 rounded px-2 py-1 text-xs font-semibold bg-indigo-50 text-indigo-900 focus:ring-2 focus:ring-indigo-500">
+                            ${statusOptions}
+                        </select>
+                    </td>
+                    <td class="py-3 px-3 text-center">
+                        <div class="flex justify-center gap-1 flex-wrap">
+                            <button onclick="payFullDue(${o.id})" class="px-2 py-1 rounded text-xs font-semibold ${dueBtnClass}" title="১-ক্লিকে বাকি পরিশোধ">
+                                <i class="fa-solid fa-hand-holding-dollar"></i>
+                            </button>
+                            <button onclick="editOrder(${o.id})" class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs" title="এডিট">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button onclick="printCustomerThenShop(${index})" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2 py-1 rounded text-xs font-semibold" title="১ম কাস্টমার কপি প্রিন্ট, যাচাই শেষে শপ কপি">
+                                <i class="fa-solid fa-user-check mr-1"></i>কাস্টমার
+                            </button>
+                            <button onclick="printSingleCopy(${index}, 'shop')" class="bg-gray-800 hover:bg-black text-white px-2 py-1 rounded text-xs font-semibold" title="সরাসরি শপ কপি প্রিন্ট">
+                                <i class="fa-solid fa-store mr-1"></i>শপ
+                            </button>
+                            <button onclick="deleteOrder(${o.id})" class="text-rose-500 hover:text-rose-700 px-1 py-1 text-xs" title="ডিলিট">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function changePrintStatus(index, newStatus) {
+            orders[index].printStatus = newStatus;
+            localStorage.setItem(STORAGE_ORDERS, JSON.stringify(orders));
+            updateStats();
+            generateCustomerMsg(orders[index], newStatus);
+            Swal.fire('স্ট্যাটাস আপডেট হয়েছে', `প্রিন্টিং স্ট্যাটাস: "${newStatus}"।`, 'success');
+        }
+
+        function generateCustomerMsg(o, status) {
+            let msg = settings.smsTemplate
+                .replace('{name}', o.name)
+                .replace('{memo}', o.memo)
+                .replace('{status}', status)
+                .replace('{total}', o.total)
+                .replace('{paid}', o.paid)
+                .replace('{due}', o.due);
+
+            document.getElementById('customer-msg-box').value = msg;
+            if (o.phone && o.phone !== 'N/A') {
+                document.getElementById('sms-target-phone').value = o.phone;
+            }
+        }
+
+        function copyGeneratedMessage() {
+            const msgBox = document.getElementById('customer-msg-box');
+            if (!msgBox.value) {
+                Swal.fire('তথ্য', 'কপি করার মতো কোনো মেসেজ তৈরি হয়নি।', 'info');
+                return;
+            }
+            msgBox.select();
+            navigator.clipboard.writeText(msgBox.value);
+            Swal.fire('কপি সম্পন্ন!', 'মেসেজ ক্লিপবোর্ডে কপি হয়েছে।', 'success');
+        }
+
+        function openBulkSmsSite() {
+            window.open(settings.smsPortalUrl || 'https://msg.mram.com.bd', '_blank');
+        }
+
+        function formatMramContacts(rawPhones) {
+            return rawPhones
+                .split(/[\s,]+/)
+                .map(p => p.trim().replace(/[^0-9]/g, ''))
+                .filter(Boolean)
+                .map(p => p.startsWith('880') ? p : (p.startsWith('0') ? '88' + p : '880' + p))
+                .join('+');
+        }
+
+        function buildMramApiUrl(contacts, message) {
+            const baseUrl = settings.smsApiUrl || 'https://msg.mram.com.bd/smsapi';
+            const senderId = settings.smsSenderId || '8809601017880';
+            const isBangla = /[^\u0000-\u007F]/.test(message);
+            const smsType = isBangla ? 'unicode' : (settings.smsType || 'text');
+
+            const params = new URLSearchParams({
+                api_key: settings.smsApiKey || '',
+                type: smsType,
+                contacts,
+                senderid: senderId,
+                msg: message,
+                label: settings.smsLabel || 'transactional'
+            });
+            return `${baseUrl}?${params.toString()}`;
+        }
+
+        async function sendBulkSMS() {
+            const rawPhone = document.getElementById('sms-target-phone').value.trim();
+            const message = document.getElementById('customer-msg-box').value.trim();
+            const contacts = formatMramContacts(rawPhone);
+
+            if (!contacts || !message) {
+                Swal.fire('সতর্কতা', 'সঠিক মোবাইল নম্বর এবং মেসেজ লিখুন।', 'warning');
+                return;
+            }
+            if (!settings.smsApiKey) {
+                Swal.fire('API Key নেই', 'সেটিংস থেকে mram API Key দিন।', 'info');
+                return;
+            }
+
+            const apiUrl = buildMramApiUrl(contacts, message);
+
+            try {
+                const targetUrl = settings.smsProxyUrl
+                    ? `${settings.smsProxyUrl}?url=${encodeURIComponent(apiUrl)}`
+                    : apiUrl;
+
+                const res = await fetch(targetUrl, { method: 'GET', cache: 'no-store' });
+                const text = await res.text();
+                if (res.ok) {
+                    Swal.fire('সফল!', `mram রেসপন্স: ${text}`, 'success');
+                } else {
+                    Swal.fire('ব্যর্থ', `HTTP ${res.status}: ${text}`, 'error');
+                }
+            } catch (err) {
+                // Fallback: try no-cors request so the gateway still receives the hit if reachable
+                try {
+                    await fetch(apiUrl, { mode: 'no-cors', cache: 'no-store' });
+                    Swal.fire({
+                        title: 'রিকোয়েস্ট পাঠানো হয়েছে',
+                        html: `ব্রাউজার CORS ব্লক করার কারণে সার্ভারের রিপ্লাই পড়া যাচ্ছে না, তবে <b>no-cors</b> রিকোয়েস্ট পাঠানো হয়েছে।<br><small>নিশ্চিত হতে নিচের লিংক খুলে দেখতে পারেন।</small>`,
+                        icon: 'info',
+                        showCancelButton: true,
+                        confirmButtonText: 'API লিংক খুলুন',
+                        cancelButtonText: 'ঠিক আছে'
+                    }).then((r) => {
+                        if (r.isConfirmed) window.open(apiUrl, '_blank');
+                    });
+                } catch (e2) {
+                    navigator.clipboard?.writeText(message);
+                    Swal.fire({
+                        title: 'মেসেজ পাঠানো যায়নি',
+                        html: `ব্রাউজার থেকে সরাসরি <b>msg.mram.com.bd</b> ব্লক হচ্ছে।<br><a href="${apiUrl}" target="_blank" class="text-blue-600 underline">এখানে ক্লিক করে সরাসরি API দিয়ে পাঠান</a>`,
+                        icon: 'warning'
+                    });
+                }
+            }
+        }
+
+        async function checkSmsBalance() {
+            if (!settings.smsApiKey) {
+                Swal.fire('API Key নেই', 'সেটিংস থেকে mram API Key দিন।', 'info');
+                return;
+            }
+            const balanceUrl = `https://msg.mram.com.bd/miscapi/${encodeURIComponent(settings.smsApiKey)}/getBalance`;
+            try {
+                const targetUrl = settings.smsProxyUrl
+                    ? `${settings.smsProxyUrl}?url=${encodeURIComponent(balanceUrl)}`
+                    : balanceUrl;
+                const res = await fetch(targetUrl, { cache: 'no-store' });
+                const text = await res.text();
+                Swal.fire('mram ব্যালেন্স', text, 'info');
+            } catch (err) {
+                Swal.fire({
+                    title: 'চেক করা যায়নি',
+                    html: `CORS ব্লকের কারণে সরাসরি ব্যালেন্স দেখা যাচ্ছে না। <a href="${balanceUrl}" target="_blank" class="text-blue-600 underline">এখানে ক্লিক করে ব্যালেন্স দেখুন</a>।`,
+                    icon: 'warning'
+                });
+            }
+        }
+
+        function filterOrders() {
+            const q = document.getElementById('search-input').value.toLowerCase();
+            const filtered = orders.filter(o => 
+                o.memo.toLowerCase().includes(q) || 
+                o.name.toLowerCase().includes(q) || 
+                o.phone.includes(q) ||
+                (o.createdBy && o.createdBy.toLowerCase().includes(q)) ||
+                (o.printName && o.printName.toLowerCase().includes(q))
+            );
+            renderOrders(filtered);
+        }
+
+        function updateStats() {
+            document.getElementById('stat-total').innerText = orders.length;
+            document.getElementById('stat-printing').innerText = orders.filter(o => o.printStatus !== 'প্রিন্ট সম্পন্ন (Ready)' && o.printStatus !== 'ডেলিভার্ড' && o.printStatus !== 'পেন্ডিং').length;
+            document.getElementById('stat-completed').innerText = orders.filter(o => o.printStatus === 'প্রিন্ট সম্পন্ন (Ready)' || o.printStatus === 'ডেলিভার্ড').length;
+            
+            const totalPaid = orders.reduce((sum, o) => sum + o.paid, 0);
+            const totalDue = orders.reduce((sum, o) => sum + o.due, 0);
+
+            document.getElementById('stat-paid').innerText = '৳' + totalPaid.toLocaleString();
+            document.getElementById('stat-due').innerText = '৳' + totalDue.toLocaleString();
+        }
+
+        function deleteOrder(id) {
+            Swal.fire({
+                title: 'মুছে ফেলতে চান?',
+                text: "এই অর্ডারটি সম্পূর্ণ ডিলিট হয়ে যাবে!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'ডিলিট',
+                cancelButtonText: 'বাতিল'
+            }).then((r) => {
+                if (r.isConfirmed) {
+                    orders = orders.filter(o => o.id !== id);
+                    localStorage.setItem(STORAGE_ORDERS, JSON.stringify(orders));
+                    renderOrders();
+                    updateStats();
+                    Swal.fire('ডিলিট হয়েছে', '', 'success');
+                }
+            });
+        }
+
+        function populateReceiptData(o) {
+            setClassText('r-memo', o.memo);
+            setClassText('r-date', o.date);
+            setClassText('r-created-by', o.createdBy || 'N/A');
+            setClassText('r-name', o.name);
+            setClassText('r-phone', o.phone);
+            setClassText('r-print-type', o.printType || 'DTF');
+            setClassText('r-size', o.size || 'L');
+            setClassText('r-print-name', o.printName || 'N/A');
+            setClassText('r-print-no', o.printNo || 'N/A');
+            setClassText('r-print-side', o.printSide);
+            
+            let extras = [];
+            if (o.hasLogo) extras.push('✔ লোগো প্রিন্ট');
+            if (o.hasPhoto) extras.push('✔ ছবি প্রিন্ট');
+            
+            document.querySelectorAll('.r-extras-container').forEach(container => {
+                if (extras.length > 0) {
+                    container.querySelector('.r-extras').innerText = extras.join(' | ');
+                    container.style.display = 'block';
+                } else {
+                    container.style.display = 'none';
+                }
+            });
+
+            setClassText('r-details', o.details);
+            setClassText('r-total', o.total.toLocaleString());
+            setClassText('r-paid', o.paid.toLocaleString());
+            setClassText('r-due', o.due.toLocaleString());
+            setClassText('r-memo-footer', settings.memoFooter || 'ধন্যবাদ আবার আসবেন!');
+        }
+
+        function printSingleCopy(index, mode) {
+            const o = orders[index];
+            populateReceiptData(o);
+            document.body.classList.remove('print-mode-customer', 'print-mode-shop');
+            document.body.classList.add(mode === 'shop' ? 'print-mode-shop' : 'print-mode-customer');
+            window.print();
+            setTimeout(() => {
+                document.body.classList.remove('print-mode-customer', 'print-mode-shop');
+            }, 500);
+        }
+
+        function printCustomerThenShop(index) {
+            const o = orders[index];
+            populateReceiptData(o);
+
+            document.body.classList.remove('print-mode-shop');
+            document.body.classList.add('print-mode-customer');
+            window.print();
+
+            setTimeout(() => {
+                document.body.classList.remove('print-mode-customer');
+                Swal.fire({
+                    title: 'কাস্টমার কপি যাচাই',
+                    text: 'সবকিছু ঠিক থাকলে শপ কপি প্রিন্ট করুন, নতুবা সংশোধন করুন।',
+                    icon: 'question',
+                    showCancelButton: true,
+                    showDenyButton: true,
+                    confirmButtonColor: '#10b981',
+                    denyButtonColor: '#2563eb',
+                    cancelButtonColor: '#6b7280',
+                    confirmButtonText: 'শপ কপি প্রিন্ট করুন',
+                    denyButtonText: 'সংশোধন করুন',
+                    cancelButtonText: 'বন্ধ করুন'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        printSingleCopy(index, 'shop');
+                    } else if (result.isDenied) {
+                        editOrder(o.id);
+                    }
+                });
+            }, 300);
+        }
+    </script>
+</body>
+</html>
